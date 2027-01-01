@@ -204,6 +204,25 @@
       </td>
     </tr>`;
 
+  const GRID_BATCH = 12; // fills complete rows at 2, 3 and 4 columns
+  let gridList = [];
+  let gridShown = 0;
+
+  function updateLoadMore() {
+    $('#grid-progress').textContent = `Showing ${gridShown} of ${gridList.length}`;
+    $('#load-more').hidden = gridShown >= gridList.length;
+  }
+
+  function loadMore() {
+    const first = gridShown;
+    const next = gridList.slice(first, first + GRID_BATCH);
+    $('#results').insertAdjacentHTML('beforeend', next.map(card).join(''));
+    gridShown += next.length;
+    updateLoadMore();
+    // Keep keyboard users in place: move to the first product that was just added.
+    $$('#results [data-product]')[first].focus({ preventScroll: true });
+  }
+
   function render() {
     let list = PRODUCTS.filter(matches);
     if (state.sort) list = list.slice().sort(SORTS[state.sort]);
@@ -217,13 +236,16 @@
     const extra = (state.zone ? 1 : 0) + (state.height ? 1 : 0) + state.cond.size;
     $('#filter-count').textContent = extra ? `(${extra})` : '';
     $('#clear').hidden = !(extra || state.q || state.cat !== 'all');
-    $('#result-count').textContent = list.length === PRODUCTS.length ? `Showing all ${list.length} sample products` : `Showing ${list.length} of ${PRODUCTS.length} sample products`;
+    $('#result-count').textContent = list.length === PRODUCTS.length ? `${list.length} sample products` : `${list.length} of ${PRODUCTS.length} sample products match`;
 
     const wrap = $('#results-wrap');
     if (!list.length) {
       wrap.innerHTML = '<div id="results"><div class="border border-line bg-ivory px-6 py-16 text-center"><h3 class="font-display text-3xl">No sample products match</h3><p class="mx-auto mt-2 max-w-[44ch] text-olive-soft">Try a shorter plant name, or remove a filter to widen the results.</p><button type="button" data-clear class="btn btn-line mt-6">Clear all filters</button></div></div>';
     } else if (state.view === 'grid') {
-      wrap.innerHTML = `<ul id="results" class="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 lg:gap-x-6 lg:gap-y-14 xl:grid-cols-4">${list.map(card).join('')}</ul>`;
+      gridList = list;
+      gridShown = Math.min(GRID_BATCH, list.length);
+      wrap.innerHTML = `<ul id="results" class="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 lg:gap-x-6 lg:gap-y-14 xl:grid-cols-4">${list.slice(0, gridShown).map(card).join('')}</ul>${list.length > GRID_BATCH ? '<div class="mt-12 flex flex-col items-center gap-4 border-t border-line pt-8"><p id="grid-progress" role="status" class="nums text-olive-soft"></p><button type="button" id="load-more" class="btn btn-line w-full sm:w-auto sm:min-w-56">Load more</button></div>' : ''}`;
+      if (list.length > GRID_BATCH) updateLoadMore();
     } else {
       wrap.innerHTML = `<table class="w-full max-lg:block"><caption class="sr-only">Sample wholesale seed products with prices and quick order controls</caption>
         <thead class="max-lg:hidden"><tr class="border-b border-olive text-left text-[.9375rem] [&>th]:pr-4 [&>th]:pb-3 [&>th]:font-semibold"><th scope="col"><span class="sr-only">Photo</span></th><th scope="col">Plant</th><th scope="col">Item no.</th><th scope="col">Zone</th><th scope="col" class="max-xl:hidden">Height</th><th scope="col">Standard package</th><th scope="col">Volume per 1,000</th><th scope="col" class="!pr-0 text-right">Add to request</th></tr></thead>
@@ -283,6 +305,7 @@
   const results = $('#results-wrap');
   results.addEventListener('click', (e) => {
     if (e.target.closest('[data-clear]')) return clearFilters();
+    if (e.target.closest('#load-more')) return loadMore();
     const b = e.target.closest('[data-product]');
     if (b) openProduct(b.dataset.product);
   });
@@ -323,9 +346,9 @@
     const p = byId.get(id);
     current = { p, type };
     drawer.innerHTML = `
+      <div class="sticky top-0 z-10 flex h-0 justify-end"><button type="button" data-close class="mt-3 mr-3 inline-flex size-11 shrink-0 items-center justify-center border border-line bg-ivory transition-colors hover:bg-sage-pale" aria-label="Close product details">${icon.close}</button></div>
       <div class="relative">
         ${imgTag(p.photo, `${p.name}, ${p.latin}`, '(min-width:640px) 576px, 100vw', 'aspect-[16/10] w-full object-cover', true)}
-        <button type="button" data-close class="absolute top-3 right-3 inline-flex size-11 items-center justify-center bg-ivory transition-colors hover:bg-sage-pale" aria-label="Close product details">${icon.close}</button>
       </div>
       <div class="px-5 pt-7 pb-10 sm:px-8">
         <p class="nums text-[.9375rem] text-olive-soft">${catName(p.cat)}, sample item ${p.no}</p>
